@@ -7970,7 +7970,7 @@ function buildFacturaItemsFromPedido(order, discFactor){
   });
 }
 
-const PICO_NOTIFY_EMAIL=(window.GLOWUPSV_CONFIG&&window.GLOWUPSV_CONFIG.NOTIFY_EMAIL)||'YOUR_NOTIFY_EMAIL';
+const PICO_NOTIFY_EMAIL=(window.GLOWUPSV_CONFIG&&window.GLOWUPSV_CONFIG.NOTIFY_EMAIL)||'glowupsvsupport@gmail.com';
 
 function totalesFacturaPedido(order){
   const discFactor=order.discountPct?((100-order.discountPct)/100):1;

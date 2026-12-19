@@ -10,7 +10,7 @@ window.GLOWUPSV_CONFIG = {
   USE_MOCK_DATA: true,
   STORE_URL: 'https://glowupsv.com',
   IMAGE_BASE: 'https://glowupsv.com/imagenes/',
-  NOTIFY_EMAIL: 'YOUR_NOTIFY_EMAIL',
+  NOTIFY_EMAIL: 'glowupsvsupport@gmail.com',
   DEMO_EMAIL: 'admin@glowupsv.local',
   DEMO_PASSWORD: 'glowup',
   firebase: {
