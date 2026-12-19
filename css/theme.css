@@ -1,0 +1,78 @@
+/* GlowUpSV · paleta oscura con acento oro / bronce */
+html, body {
+  background: #12100e !important;
+  color: var(--tp);
+}
+#auth-overlay {
+  background: radial-gradient(80% 60% at 50% -10%, rgba(212,175,55,.16), transparent 55%), #12100e !important;
+}
+.auth-card { background: #1c1916 !important; box-shadow: 0 20px 60px rgba(0,0,0,.45) !important; }
+.auth-header { background: linear-gradient(135deg, #8a6a28, #d4af37) !important; }
+.auth-field input { background: #241f1a !important; border-color: #3a3228 !important; color: var(--tp) !important; }
+.auth-field input:focus { background: #2a241c !important; }
+.sidebar { background: #161310 !important; border-right-color: #3a3228 !important; }
+.sidebar-brand { border-bottom-color: #2a241c !important; }
+.topbar, .header { background: linear-gradient(135deg, #6f5420, #c4a35a) !important; box-shadow: 0 4px 20px rgba(196,163,90,.22) !important; }
+.panel, .stat-card, .fin-card, .sales-wrap, .pedidos-wrap, .modal-box, .pm-box, .pos-shell, .pos-ticket {
+  background: #1c1916 !important;
+  border-color: #3a3228 !important;
+  color: var(--tp);
+}
+.panel-hd, .list-controls, .sales-hd, .pedidos-hd { border-color: #2a241c !important; }
+.product-card { background: #241f1a !important; border-color: #3a3228 !important; }
+.product-card:hover { border-color: #c4a35a !important; box-shadow: 0 3px 14px rgba(196,163,90,.16) !important; }
+.field input, .field textarea, .field select,
+.search-wrap input, .filter-select, .smb-select,
+.pos-cat-filter, .pos-ticket-client input, .pos-stamp-search input {
+  background: #241f1a !important;
+  border-color: #3a3228 !important;
+  color: var(--tp) !important;
+}
+.search-wrap i, .auth-input-wrap i { color: #c4a35a !important; }
+.overlay { background: rgba(8,7,6,.72) !important; }
+.modal-box, .pm-modal, #pin-overlay .pin-card { background: #1c1916 !important; color: var(--tp); }
+table, .sales-table, .pedidos-table { color: var(--tp); }
+th { color: var(--tm) !important; }
+td { border-color: #2a241c !important; }
+.btn-add, .btn-auth, .tab-btn.active, .phd-icon, .sidebar-brand-ico {
+  color: #1a140c !important;
+}
+.btn-add, .btn-auth, .tab-btn.active {
+  background: linear-gradient(135deg, #c4a35a, #e8c872) !important;
+  box-shadow: 0 4px 14px rgba(196,163,90,.28) !important;
+}
+.tab-btn { color: var(--tm) !important; }
+.tab-btn.active { color: #1a140c !important; }
+.stat-value { color: #e8c872 !important; }
+.si-blue { background: #2a241c !important; color: #e8c872 !important; }
+.badge-ok, .badge-central { background: #2a241c !important; color: #e8c872 !important; border-color: #5a4a32 !important; }
+.pos-grid, .pos-catalog { background: #161310 !important; }
+.pos-card { background: #241f1a !important; border-color: #3a3228 !important; color: var(--tp); }
+.toast { background: #241f1a !important; color: var(--tp) !important; border: 1px solid #5a4a32; }
+.demo-banner {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #241f1a;
+  border: 1px solid #5a4a32;
+  color: #e8c872;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.auth-demo-hint {
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--tm);
+  text-align: center;
+  line-height: 1.45;
+}
+/* Productos de looksmaxxing: ocultar opciones de pines de electrónica */
+#pm-pines, .badge-pines, .badge-pines-off, .pos-card-pines, .pedido-pines { display: none !important; }
+div:has(> label > #central-f-tiene-pines),
+div:has(> label > #total-f-tiene-pines),
+div:has(> label > #edit-tiene-pines),
+div:has(> label > #exsal-f-tiene-pines) { display: none !important; }
+#tab-inv-exsal, #tab-stats-exsal, #tab-ventas-exsal, #tab-pos-exsal, #tab-proximamente { display: none !important; }
+#ped-filter-suc, #fac-sede-toggle, #restock-suc-field, #total-f-sucursal { display: none !important; }
+label[for="total-f-sucursal"], .field:has(#total-f-sucursal) { display: none !important; }
+.restock-info-row:has(#rc-modal-suc) { display: none !important; }
