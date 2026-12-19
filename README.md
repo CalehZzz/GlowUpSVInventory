@@ -1,6 +1,6 @@
 # GlowUpSV Inventory
 
-Inventario y despacho de GlowUpSV: tienda en línea de looksmaxxing y grooming para hombres, con envío a domicilio. No hay sucursales, retiro en tienda ni stock por sede.
+Inventario y despacho de GlowUpSV: tienda en línea de looksmaxxing para hombres, con envío a domicilio. No hay sucursales, retiro en tienda ni stock por sede.
 
 La interfaz sigue el flujo de PICOInventory (almacén, restock, pedidos, promociones, estadísticas, facturas), rebranded a GlowUpSV.
 
