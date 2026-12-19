@@ -1084,7 +1084,22 @@ body.pos-mode .pos-shell{flex:1;min-height:0;height:100%;max-height:none;overflo
 <link rel="icon" href="logo.svg">
 <script src="js/config.js"></script>
 <script src="js/mock-data.js"></script>
-<script src="js/mock-firebase.js"></script>
+<script>
+(function () {
+  var mock = !window.glowupsvUseMock || window.glowupsvUseMock();
+  function load(src) {
+    document.write('<script src="' + src + '"><\/script>');
+  }
+  if (mock) {
+    load('js/mock-firebase.js');
+  } else {
+    load('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
+    load('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js');
+    load('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js');
+    load('https://www.gstatic.com/firebasejs/10.14.1/firebase-functions-compat.js');
+  }
+})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qr-code-styling@1.9.2/lib/qr-code-styling.js"></script>
@@ -1113,7 +1128,13 @@ body.pos-mode .pos-shell{flex:1;min-height:0;height:100%;max-height:none;overflo
         <span id="btn-auth-label"><i class="ti ti-login"></i>Ingresar al Inventario</span>
         <div class="auth-spinner" id="auth-spinner"></div>
       </button>
-      <div class="auth-demo-hint">Modo demostración (sin Firestore).<br>Usa <b>admin@glowupsv.local</b> / <b>glowup</b></div>
+      <div class="auth-demo-hint" id="auth-demo-hint">Modo demostración (sin Firestore).<br>Usa <b>admin@glowupsv.local</b> / <b>glowup</b></div>
+      <script>
+        if (window.glowupsvUseMock && !window.glowupsvUseMock()) {
+          var hint = document.getElementById('auth-demo-hint');
+          if (hint) hint.style.display = 'none';
+        }
+      </script>
     </div>
   </div>
 </div>
@@ -3112,7 +3133,7 @@ body.pos-mode .pos-shell{flex:1;min-height:0;height:100%;max-height:none;overflo
 // Build stamp — bump when shipping upload UX so stale-cache checks work
 const PICO_INV_BUILD='glowupsv-inv-ui-2026-12-19';
 // ── FIREBASE ──
-const firebaseConfig=(window.GLOWUPSV_CONFIG&&window.GLOWUPSV_CONFIG.firebase)||{apiKey:'YOUR_FIREBASE_API_KEY',authDomain:'YOUR_PROJECT.firebaseapp.com',projectId:'YOUR_PROJECT_ID',storageBucket:'YOUR_PROJECT.firebasestorage.app',messagingSenderId:'YOUR_SENDER_ID',appId:'YOUR_APP_ID',measurementId:'YOUR_MEASUREMENT_ID'};
+const firebaseConfig=(window.GLOWUPSV_CONFIG&&window.GLOWUPSV_CONFIG.firebase)||{apiKey:'AIzaSyAl3JT6DA0FpPFFOyKAcEUF-R_2gWkoC0A',authDomain:'glowupsv-d0dc0.firebaseapp.com',projectId:'glowupsv-d0dc0',storageBucket:'glowupsv-d0dc0.firebasestorage.app',messagingSenderId:'572440993302',appId:'1:572440993302:web:670ef92c47361413c19f37',measurementId:'G-NLB1HGH2TM'};
 firebase.initializeApp(firebaseConfig);
 const db=firebase.firestore(), auth=firebase.auth();
 

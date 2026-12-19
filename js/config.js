@@ -1,26 +1,25 @@
 /**
  * GlowUpSV Inventory — configuración.
- * El dueño rellenará Firestore/EmailJS cuando exista el proyecto.
- * No reutilizar credenciales de pico.
+ * Proyecto Firebase de GlowUpSV. No reutilizar credenciales de pico.
  *
- * Mientras USE_MOCK_DATA sea true (o falten claves reales), la UI
- * usa datos locales de demostración y no contacta Firestore.
+ * Con USE_MOCK_DATA en false y claves reales, la UI habla con Firestore.
+ * EmailJS sigue pendiente: las facturas por correo usan esos placeholders.
  */
 window.GLOWUPSV_CONFIG = {
-  USE_MOCK_DATA: true,
+  USE_MOCK_DATA: false,
   STORE_URL: 'https://glowupsv.com',
   IMAGE_BASE: 'https://glowupsv.com/imagenes/',
   NOTIFY_EMAIL: 'glowupsvsupport@gmail.com',
   DEMO_EMAIL: 'admin@glowupsv.local',
   DEMO_PASSWORD: 'glowup',
   firebase: {
-    apiKey: 'YOUR_FIREBASE_API_KEY',
-    authDomain: 'YOUR_PROJECT.firebaseapp.com',
-    projectId: 'YOUR_PROJECT_ID',
-    storageBucket: 'YOUR_PROJECT.firebasestorage.app',
-    messagingSenderId: 'YOUR_SENDER_ID',
-    appId: 'YOUR_APP_ID',
-    measurementId: 'YOUR_MEASUREMENT_ID'
+    apiKey: 'AIzaSyAl3JT6DA0FpPFFOyKAcEUF-R_2gWkoC0A',
+    authDomain: 'glowupsv-d0dc0.firebaseapp.com',
+    projectId: 'glowupsv-d0dc0',
+    storageBucket: 'glowupsv-d0dc0.firebasestorage.app',
+    messagingSenderId: '572440993302',
+    appId: '1:572440993302:web:670ef92c47361413c19f37',
+    measurementId: 'G-NLB1HGH2TM'
   },
   emailjs: {
     serviceId: 'YOUR_EMAILJS_SERVICE_ID',

@@ -6,17 +6,17 @@ La interfaz sigue el flujo de PICOInventory (almacén, restock, pedidos, promoci
 
 ## Datos
 
-Firestore, EmailJS y Wompi se conectarán cuando el dueño entregue un proyecto nuevo. **No uses credenciales de pico.**
+Firestore usa el proyecto Firebase de GlowUpSV (`glowupsv-d0dc0`). **No uses credenciales de pico.**
 
-Hasta entonces la app corre en modo demostración con datos locales (`js/config.js`, `USE_MOCK_DATA: true`).
+`js/config.js` tiene la config web del inventario, `USE_MOCK_DATA: false` y el SDK real de Firebase. El acceso ya no es el usuario de demostración: hace falta una cuenta de Firebase Auth con el claim de administrador.
 
-Acceso demo:
+EmailJS sigue con placeholders (`YOUR_EMAILJS_*`) para el envío de facturas. Los avisos de pedido se escriben en la colección Firestore `mail`.
+
+Acceso demo (solo si se vuelve a `USE_MOCK_DATA: true`):
 
 - Correo: `admin@glowupsv.local`
 - Contraseña: `glowup`
 - PIN de estadísticas / ventas: `1234`
-
-Cuando existan las claves reales, pega la config en `js/config.js`, pon `USE_MOCK_DATA: false` y carga el SDK de Firebase en `index.html`.
 
 ## Desarrollo
 
