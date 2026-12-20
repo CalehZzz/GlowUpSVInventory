@@ -478,6 +478,7 @@ html,body{min-height:100vh;font-family:'Plus Jakarta Sans',-apple-system,BlinkMa
 .img-upload-progress-text{min-width:0;line-height:1.3}
 .img-upload-progress-phase{font-size:14px}
 .img-upload-progress-eta{font-size:12.5px;font-weight:500;opacity:.92;margin-top:3px}
+.img-upload-file-input{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 
 /* ── FACTURACIÓN ── */
 .sale-row-select{cursor:pointer}
@@ -2796,7 +2797,7 @@ body.pos-mode .pos-shell{flex:1;min-height:0;height:100%;max-height:none;overflo
     </div>
   </div>
 </div>
-<input type="file" id="img-upload-file" accept="image/*" style="display:none" onchange="onImgUploadFilePicked(event)">
+<input type="file" id="img-upload-file" class="img-upload-file-input" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.bmp,.tif,.tiff" onchange="onImgUploadFilePicked(event)">
 
 <!-- MODAL: ELEGIR GRUPO -->
 <div class="overlay" id="group-pick-overlay" onclick="if(event.target===this)closeGroupPicker()">
@@ -3137,7 +3138,7 @@ body.pos-mode .pos-shell{flex:1;min-height:0;height:100%;max-height:none;overflo
 
 <script>
 // Build stamp — bump when shipping upload UX so stale-cache checks work
-const PICO_INV_BUILD='glowupsv-inv-ui-2026-12-19';
+const PICO_INV_BUILD='glowupsv-inv-upload-2026-12-20';
 // ── FIREBASE ──
 const firebaseConfig=(window.GLOWUPSV_CONFIG&&window.GLOWUPSV_CONFIG.firebase)||{apiKey:'AIzaSyAl3JT6DA0FpPFFOyKAcEUF-R_2gWkoC0A',authDomain:'glowupsv-d0dc0.firebaseapp.com',projectId:'glowupsv-d0dc0',storageBucket:'glowupsv-d0dc0.firebasestorage.app',messagingSenderId:'572440993302',appId:'1:572440993302:web:670ef92c47361413c19f37',measurementId:'G-NLB1HGH2TM'};
 firebase.initializeApp(firebaseConfig);
@@ -4689,6 +4690,9 @@ function applyExtraImagesToData(data, urls, primaryUrl, {asDelete}={}){
 const PICO_IMG_SITE=(window.GLOWUPSV_CONFIG&&window.GLOWUPSV_CONFIG.STORE_URL)||'https://glowupsv.com';
 const PICO_IMG_MAX_SIDE=2800;
 const PICO_IMG_JPEG_Q=0.93;
+const PICO_IMG_MAX_BASE64=4.5e6;
+const PICO_IMG_COMPRESS_TIMEOUT_MS=40000;
+const PICO_IMG_EXT=/\.(jpe?g|png|webp|gif|heic|heif|bmp|tiff?)$/i;
 const PICO_IMG_RESERVED=new Set(['holiday','.gitkeep']);
 let _imgUploadCtx=null; // { inputId?, previewSuc?, previewEdit?, extraBase?, extraIdx?, nameHint, dataUrl, base64 }
 let _imgUploadBusy=false; // true mientras la callable está en vuelo
@@ -4717,43 +4721,191 @@ function suggestProductImageFilename(hint){
   if(fromHint) return fromHint;
   return sanitizeProductImageFilename('producto')||'producto.jpeg';
 }
-function compressProductImageFile(file){
+function isProductImageFile(file){
+  if(!file) return false;
+  const type=String(file.type||'').toLowerCase().trim();
+  if(type.indexOf('image/')===0) return true;
+  if(type && type!=='application/octet-stream') return false;
+  return PICO_IMG_EXT.test(file.name||'');
+}
+function yieldImgUploadUi(){
+  return new Promise(resolve=>{
+    if(typeof requestAnimationFrame==='function') requestAnimationFrame(()=>setTimeout(resolve,0));
+    else setTimeout(resolve,0);
+  });
+}
+function withImgUploadTimeout(promise, ms, message){
+  let timer=null;
+  const timeout=new Promise((_,reject)=>{
+    timer=setTimeout(()=>reject(new Error(message)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(()=>{ if(timer) clearTimeout(timer); });
+}
+function readJpegDimensions(bytes){
+  if(!bytes||bytes.length<4||bytes[0]!==0xFF||bytes[1]!==0xD8) return null;
+  let i=2;
+  while(i+8<bytes.length){
+    if(bytes[i]!==0xFF){ i++; continue; }
+    const marker=bytes[i+1];
+    if(marker===0xD8||marker===0xD9||(marker>=0xD0&&marker<=0xD7)||marker===0x01){ i+=2; continue; }
+    if(i+3>=bytes.length) return null;
+    const len=(bytes[i+2]<<8)+bytes[i+3];
+    if(len<2) return null;
+    const sof=(marker>=0xC0&&marker<=0xC3)||(marker>=0xC5&&marker<=0xC7)||(marker>=0xC9&&marker<=0xCB)||(marker>=0xCD&&marker<=0xCF);
+    if(sof){
+      const h=(bytes[i+5]<<8)+bytes[i+6];
+      const w=(bytes[i+7]<<8)+bytes[i+8];
+      return (w&&h)?{width:w,height:h}:null;
+    }
+    i+=2+len;
+  }
+  return null;
+}
+function readPngDimensions(bytes){
+  if(!bytes||bytes.length<24) return null;
+  if(bytes[0]!==0x89||bytes[1]!==0x50||bytes[2]!==0x4E||bytes[3]!==0x47) return null;
+  const w=((bytes[16]<<24)|(bytes[17]<<16)|(bytes[18]<<8)|bytes[19])>>>0;
+  const h=((bytes[20]<<24)|(bytes[21]<<16)|(bytes[22]<<8)|bytes[23])>>>0;
+  return (w>0&&h>0)?{width:w,height:h}:null;
+}
+async function sniffProductImageSize(file){
+  try{
+    const buf=await file.slice(0, 256*1024).arrayBuffer();
+    const bytes=new Uint8Array(buf);
+    return readJpegDimensions(bytes)||readPngDimensions(bytes);
+  }catch(_){ return null; }
+}
+function scaledProductImageSize(w,h){
+  const maxSide=Math.max(w,h);
+  if(maxSide<=PICO_IMG_MAX_SIDE) return { width:w, height:h };
+  const scale=PICO_IMG_MAX_SIDE/maxSide;
+  return { width:Math.max(1,Math.round(w*scale)), height:Math.max(1,Math.round(h*scale)) };
+}
+function canvasToJpegBlob(canvas, quality){
   return new Promise((resolve,reject)=>{
-    if(!file||!/^image\//.test(file.type||'')){
-      reject(new Error('Solo imágenes'));
+    const fail=()=>reject(new Error('No se pudo comprimir'));
+    if(canvas.toBlob){
+      try{
+        canvas.toBlob(blob=>blob?resolve(blob):fail(), 'image/jpeg', quality);
+      }catch(e){ reject(e); }
       return;
     }
+    try{
+      const dataUrl=canvas.toDataURL('image/jpeg', quality);
+      const base64=(dataUrl.split(',')[1]||'');
+      if(!base64){ fail(); return; }
+      const bin=atob(base64);
+      const arr=new Uint8Array(bin.length);
+      for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
+      resolve(new Blob([arr], { type:'image/jpeg' }));
+    }catch(e){ reject(e); }
+  });
+}
+function blobToDataUrl(blob){
+  return new Promise((resolve,reject)=>{
     const reader=new FileReader();
     reader.onerror=()=>reject(new Error('No se pudo leer el archivo'));
-    reader.onload=()=>{
-      const img=new Image();
-      img.onerror=()=>reject(new Error('Imagen inválida'));
-      img.onload=()=>{
-        let w=img.width||0, h=img.height||0;
-        if(!w||!h){ reject(new Error('Imagen sin tamaño')); return; }
-        const maxSide=Math.max(w,h);
-        if(maxSide>PICO_IMG_MAX_SIDE){
-          const scale=PICO_IMG_MAX_SIDE/maxSide;
-          w=Math.round(w*scale);
-          h=Math.round(h*scale);
-        }
-        const canvas=document.createElement('canvas');
-        canvas.width=w;
-        canvas.height=h;
-        const ctx=canvas.getContext('2d');
-        if(!ctx){ reject(new Error('Canvas no disponible')); return; }
-        ctx.drawImage(img,0,0,w,h);
-        let dataUrl;
-        try{ dataUrl=canvas.toDataURL('image/jpeg', PICO_IMG_JPEG_Q); }
-        catch(e){ reject(e); return; }
-        const base64=(dataUrl.split(',')[1]||'');
-        if(!base64){ reject(new Error('No se pudo comprimir')); return; }
-        resolve({ dataUrl, base64, width:w, height:h });
-      };
-      img.src=reader.result;
-    };
-    reader.readAsDataURL(file);
+    reader.onload=()=>resolve(String(reader.result||''));
+    reader.readAsDataURL(blob);
   });
+}
+function closeDecodedImage(source){
+  if(source && typeof source.close==='function'){
+    try{ source.close(); }catch(_){}
+  }
+}
+async function decodeProductImageSource(file){
+  const sniffed=await sniffProductImageSize(file);
+  const target=sniffed?scaledProductImageSize(sniffed.width, sniffed.height):null;
+  if(typeof createImageBitmap==='function'){
+    try{
+      const opts={ imageOrientation:'from-image' };
+      if(target && sniffed && Math.max(sniffed.width, sniffed.height)>PICO_IMG_MAX_SIDE){
+        opts.resizeWidth=target.width;
+        opts.resizeHeight=target.height;
+        opts.resizeQuality='high';
+      }
+      return await createImageBitmap(file, opts);
+    }catch(_){
+      try{ return await createImageBitmap(file); }catch(_){}
+    }
+  }
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((resolve,reject)=>{
+      const el=new Image();
+      el.onload=()=>resolve(el);
+      el.onerror=()=>reject(new Error('Imagen inválida'));
+      el.src=url;
+    });
+    return img;
+  }finally{
+    URL.revokeObjectURL(url);
+  }
+}
+function drawProductImageToCanvas(source, w, h){
+  const canvas=document.createElement('canvas');
+  canvas.width=w;
+  canvas.height=h;
+  const ctx=canvas.getContext('2d', { alpha:false });
+  if(!ctx) throw new Error('Canvas no disponible');
+  ctx.fillStyle='#ffffff';
+  ctx.fillRect(0,0,w,h);
+  ctx.drawImage(source,0,0,w,h);
+  return canvas;
+}
+async function encodeProductJpeg(canvas){
+  let quality=PICO_IMG_JPEG_Q;
+  let blob=await canvasToJpegBlob(canvas, quality);
+  while(blob && Math.ceil(blob.size*4/3)>PICO_IMG_MAX_BASE64 && quality>0.72){
+    quality=Math.round((quality-0.07)*100)/100;
+    blob=await canvasToJpegBlob(canvas, quality);
+  }
+  let guard=0;
+  while(blob && Math.ceil(blob.size*4/3)>PICO_IMG_MAX_BASE64 && Math.max(canvas.width, canvas.height)>1280 && guard<6){
+    guard++;
+    const smaller=drawProductImageToCanvas(canvas, Math.max(1, Math.round(canvas.width*0.85)), Math.max(1, Math.round(canvas.height*0.85)));
+    canvas=smaller;
+    blob=await canvasToJpegBlob(canvas, quality);
+  }
+  if(!blob) throw new Error('No se pudo comprimir');
+  return { blob, canvas };
+}
+function heicProductImageError(file){
+  const type=String(file&&file.type||'');
+  const name=String(file&&file.name||'');
+  return /heic|heif/i.test(type) || /\.heic$|\.heif$/i.test(name);
+}
+async function compressProductImageFile(file){
+  if(!isProductImageFile(file)) throw new Error('Solo imágenes');
+  await yieldImgUploadUi();
+  let source=null;
+  try{
+    source=await decodeProductImageSource(file);
+  }catch(e){
+    if(heicProductImageError(file)){
+      throw new Error('Este navegador no puede leer fotos HEIC. Elige JPEG o activa “Más compatible”.');
+    }
+    throw new Error((e&&e.message)||'Imagen inválida');
+  }
+  const srcW=source.width||source.naturalWidth||0;
+  const srcH=source.height||source.naturalHeight||0;
+  if(!srcW||!srcH){
+    closeDecodedImage(source);
+    throw new Error('Imagen sin tamaño');
+  }
+  const size=scaledProductImageSize(srcW, srcH);
+  let canvas;
+  try{
+    canvas=drawProductImageToCanvas(source, size.width, size.height);
+  }finally{
+    closeDecodedImage(source);
+  }
+  const encoded=await encodeProductJpeg(canvas);
+  const dataUrl=await blobToDataUrl(encoded.blob);
+  const base64=(dataUrl.split(',')[1]||'');
+  if(!base64) throw new Error('No se pudo comprimir');
+  return { dataUrl, base64, width:encoded.canvas.width, height:encoded.canvas.height };
 }
 /** ETA en español: segundos o minutos (estimación aproximada). */
 function formatImgUploadEta(sec){
@@ -4858,7 +5010,11 @@ async function onImgUploadFilePicked(ev){
   if(!_imgUploadCtx){ showToast('Vuelve a pulsar Subir','ti-alert-circle'); return; }
   try{
     showImgUploadProgressToast('Comprimiendo foto…', estimateImgCompressSeconds(file.size));
-    const out=await compressProductImageFile(file);
+    const out=await withImgUploadTimeout(
+      compressProductImageFile(file),
+      PICO_IMG_COMPRESS_TIMEOUT_MS,
+      'La foto tardó demasiado en comprimirse. Prueba con una imagen más liviana.'
+    );
     clearProgressToast();
     _imgUploadCtx.dataUrl=out.dataUrl;
     _imgUploadCtx.base64=out.base64;
@@ -4867,6 +5023,7 @@ async function onImgUploadFilePicked(ev){
     openImgUploadModal(suggested);
   }catch(e){
     console.error(e);
+    clearProgressToast();
     showToast(e.message||'No se pudo leer la imagen','ti-alert-circle');
     _imgUploadCtx=null;
   }finally{
@@ -5006,7 +5163,10 @@ async function confirmImgUpload(overwrite, sha){
   _imgUploadBusy=true;
   showImgUploadProgressToast('Subiendo foto…', estimateImgUploadSeconds(imageBase64.length));
   try{
-    const fn=firebase.functions().httpsCallable('uploadProductImage');
+    const functionsClient=(firebase.app&&firebase.app().functions)
+      ? firebase.app().functions('us-central1')
+      : firebase.functions();
+    const fn=functionsClient.httpsCallable('uploadProductImage');
     const payload={ filename, imageBase64, overwrite:!!overwrite };
     if(overwrite&&sha) payload.sha=sha;
     const res=await fn(payload);
@@ -5037,12 +5197,23 @@ async function confirmImgUpload(overwrite, sha){
     console.error(e);
     _imgUploadBusy=false;
     clearProgressToast();
-    const msg=(e&&e.message)||'No se pudo subir la foto';
-    const clean=String(msg).replace(/^Firebase:\s*/i,'').replace(/\s*\([^)]*\)\s*$/,'');
-    showToast(clean||'No se pudo subir la foto','ti-alert-circle');
+    showToast(friendlyImgUploadError(e),'ti-alert-circle');
     if(btn){ btn.disabled=false; btn.innerHTML='<i class="ti ti-cloud-upload"></i> Subir'; }
     if(cancelBtn) cancelBtn.disabled=false;
   }
+}
+function friendlyImgUploadError(e){
+  const raw=String((e&&e.message)||'');
+  const code=String((e&&e.code)||'');
+  const blob=(raw+' '+code).toLowerCase();
+  if(code==='unauthenticated'||/iniciar sesión/.test(raw)) return 'Debes iniciar sesión';
+  if(code==='permission-denied'||/solo administradores/.test(blob)) return 'Solo administradores pueden subir fotos';
+  if(/github_token/.test(blob)) return 'Falta configurar la subida de fotos en el servidor';
+  if(code==='internal'||/cors|403|forbidden|failed to fetch|network|unavailable/.test(blob)){
+    return 'No se pudo conectar con la subida de fotos. Inténtalo de nuevo.';
+  }
+  const clean=raw.replace(/^Firebase:\s*/i,'').replace(/\s*\([^)]*\)\s*$/,'');
+  return clean||'No se pudo subir la foto';
 }
 /* PICO_PRODUCT_IMAGE_UPLOAD_END */
 

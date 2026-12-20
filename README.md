@@ -30,4 +30,5 @@ node test/extra-images-rules.test.js
 node test/pedido-factura-rules.test.js
 node test/pines-soldados-rules.test.js
 node test/preventa-rules.test.js
+node test/product-image-upload.test.js
 ```
