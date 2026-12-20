@@ -48,6 +48,8 @@ assert.strictEqual(isProductImageFile({ type: 'image/heif', name: 'photo.heif' }
 assert.strictEqual(isProductImageFile({ type: '', name: 'IMG_1234.HEIC' }), true);
 assert.strictEqual(isProductImageFile({ type: '', name: 'photo.heif' }), true);
 assert.strictEqual(isProductImageFile({ type: 'application/octet-stream', name: 'IMG_1234.HEIC' }), true);
+assert.strictEqual(isProductImageFile({ type: 'application/octet-stream', name: '1AbCDriveFileId' }), false);
+assert.strictEqual(isProductImageFile({ type: '', name: 'IMG_5195' }), false);
 
 const heicHead = Buffer.from([
   0x00, 0x00, 0x00, 0x1c,
