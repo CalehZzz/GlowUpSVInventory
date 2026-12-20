@@ -3,7 +3,7 @@
  * Proyecto Firebase de GlowUpSV. No reutilizar credenciales de pico.
  *
  * Con USE_MOCK_DATA en false y claves reales, la UI habla con Firestore.
- * EmailJS sigue pendiente: las facturas por correo usan esos placeholders.
+ * EmailJS sigue desactivado: las facturas por correo usan esos placeholders.
  */
 window.GLOWUPSV_CONFIG = {
   USE_MOCK_DATA: false,
