@@ -3138,7 +3138,7 @@ body.pos-mode .pos-shell{flex:1;min-height:0;height:100%;max-height:none;overflo
 
 <script>
 // Build stamp — bump when shipping upload UX so stale-cache checks work
-const PICO_INV_BUILD='glowupsv-inv-upload-2026-12-20';
+const PICO_INV_BUILD='glowupsv-inv-heic-2026-12-20';
 // ── FIREBASE ──
 const firebaseConfig=(window.GLOWUPSV_CONFIG&&window.GLOWUPSV_CONFIG.firebase)||{apiKey:'AIzaSyAl3JT6DA0FpPFFOyKAcEUF-R_2gWkoC0A',authDomain:'glowupsv-d0dc0.firebaseapp.com',projectId:'glowupsv-d0dc0',storageBucket:'glowupsv-d0dc0.firebasestorage.app',messagingSenderId:'572440993302',appId:'1:572440993302:web:670ef92c47361413c19f37',measurementId:'G-NLB1HGH2TM'};
 firebase.initializeApp(firebaseConfig);
@@ -4692,6 +4692,8 @@ const PICO_IMG_MAX_SIDE=2800;
 const PICO_IMG_JPEG_Q=0.93;
 const PICO_IMG_MAX_BASE64=4.5e6;
 const PICO_IMG_COMPRESS_TIMEOUT_MS=40000;
+const PICO_IMG_HEIC_TIMEOUT_MS=90000;
+const PICO_IMG_HEIC_SRC='js/heic2any.min.js';
 const PICO_IMG_EXT=/\.(jpe?g|png|webp|gif|heic|heif|bmp|tiff?)$/i;
 const PICO_IMG_RESERVED=new Set(['holiday','.gitkeep']);
 let _imgUploadCtx=null; // { inputId?, previewSuc?, previewEdit?, extraBase?, extraIdx?, nameHint, dataUrl, base64 }
@@ -4725,8 +4727,29 @@ function isProductImageFile(file){
   if(!file) return false;
   const type=String(file.type||'').toLowerCase().trim();
   if(type.indexOf('image/')===0) return true;
+  if(/heic|heif/.test(type)) return true;
   if(type && type!=='application/octet-stream') return false;
   return PICO_IMG_EXT.test(file.name||'');
+}
+function readHeicBrand(bytes){
+  if(!bytes||bytes.length<12) return '';
+  if(bytes[4]!==0x66||bytes[5]!==0x74||bytes[6]!==0x79||bytes[7]!==0x70) return '';
+  let brand='';
+  for(let i=8;i<12;i++) brand+=String.fromCharCode(bytes[i]||0);
+  brand=brand.toLowerCase();
+  if(/^(heic|heix|hevc|hevx|heim|heis|hevm|hevs|mif1|msf1|miaf)$/.test(brand)) return brand;
+  return '';
+}
+async function fileHasHeicBrand(file){
+  try{
+    const buf=await file.slice(0, 64).arrayBuffer();
+    return !!readHeicBrand(new Uint8Array(buf));
+  }catch(_){ return false; }
+}
+function heicProductImageHint(file){
+  const type=String(file&&file.type||'');
+  const name=String(file&&file.name||'');
+  return /heic|heif/i.test(type) || /\.heic$|\.heif$/i.test(name);
 }
 function yieldImgUploadUi(){
   return new Promise(resolve=>{
@@ -4871,22 +4894,54 @@ async function encodeProductJpeg(canvas){
   if(!blob) throw new Error('No se pudo comprimir');
   return { blob, canvas };
 }
-function heicProductImageError(file){
-  const type=String(file&&file.type||'');
-  const name=String(file&&file.name||'');
-  return /heic|heif/i.test(type) || /\.heic$|\.heif$/i.test(name);
+let _heic2anyLoader=null;
+function loadHeic2Any(){
+  if(typeof window!=='undefined' && typeof window.heic2any==='function') return Promise.resolve(window.heic2any);
+  if(_heic2anyLoader) return _heic2anyLoader;
+  _heic2anyLoader=new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src=PICO_IMG_HEIC_SRC;
+    script.async=true;
+    script.onload=()=>{
+      if(typeof window.heic2any==='function') resolve(window.heic2any);
+      else reject(new Error('No se pudo convertir la foto HEIC'));
+    };
+    script.onerror=()=>reject(new Error('No se pudo convertir la foto HEIC'));
+    document.head.appendChild(script);
+  }).catch(err=>{
+    _heic2anyLoader=null;
+    throw err;
+  });
+  return _heic2anyLoader;
+}
+async function convertHeicProductImageToJpeg(file){
+  const heic2any=await loadHeic2Any();
+  let converted;
+  try{
+    converted=await heic2any({ blob:file, toType:'image/jpeg', quality:PICO_IMG_JPEG_Q });
+  }catch(e){
+    throw new Error('No se pudo convertir la foto HEIC');
+  }
+  const blob=Array.isArray(converted)?converted[0]:converted;
+  if(!blob||!blob.size) throw new Error('No se pudo convertir la foto HEIC');
+  const base=String(file.name||'foto').replace(/\.(heic|heif)$/i,'')||'foto';
+  return new File([blob], base+'.jpeg', { type:'image/jpeg' });
 }
 async function compressProductImageFile(file){
-  if(!isProductImageFile(file)) throw new Error('Solo imágenes');
+  const heicHint=heicProductImageHint(file) || await fileHasHeicBrand(file);
+  if(!isProductImageFile(file) && !heicHint) throw new Error('Solo imágenes');
   await yieldImgUploadUi();
   let source=null;
   try{
     source=await decodeProductImageSource(file);
   }catch(e){
-    if(heicProductImageError(file)){
-      throw new Error('Este navegador no puede leer fotos HEIC. Elige JPEG o activa “Más compatible”.');
+    if(!heicHint) throw new Error((e&&e.message)||'Imagen inválida');
+    file=await convertHeicProductImageToJpeg(file);
+    try{
+      source=await decodeProductImageSource(file);
+    }catch(_){
+      throw new Error('No se pudo convertir la foto HEIC');
     }
-    throw new Error((e&&e.message)||'Imagen inválida');
   }
   const srcW=source.width||source.naturalWidth||0;
   const srcH=source.height||source.naturalHeight||0;
@@ -5009,10 +5064,11 @@ async function onImgUploadFilePicked(ev){
   if(!file){ _imgUploadCtx=null; return; }
   if(!_imgUploadCtx){ showToast('Vuelve a pulsar Subir','ti-alert-circle'); return; }
   try{
-    showImgUploadProgressToast('Comprimiendo foto…', estimateImgCompressSeconds(file.size));
+    const heicPick=heicProductImageHint(file) || await fileHasHeicBrand(file);
+    showImgUploadProgressToast(heicPick?'Convirtiendo foto HEIC…':'Comprimiendo foto…', estimateImgCompressSeconds(file.size)+(heicPick?12:0));
     const out=await withImgUploadTimeout(
       compressProductImageFile(file),
-      PICO_IMG_COMPRESS_TIMEOUT_MS,
+      heicPick?PICO_IMG_HEIC_TIMEOUT_MS:PICO_IMG_COMPRESS_TIMEOUT_MS,
       'La foto tardó demasiado en comprimirse. Prueba con una imagen más liviana.'
     );
     clearProgressToast();

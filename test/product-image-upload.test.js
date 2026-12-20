@@ -32,6 +32,7 @@ const {
   isProductImageFile,
   readJpegDimensions,
   readPngDimensions,
+  readHeicBrand,
   scaledProductImageSize
 } = ctx;
 
@@ -42,6 +43,19 @@ assert.strictEqual(isProductImageFile({ type: '', name: 'IMG_1234.JPG' }), true)
 assert.strictEqual(isProductImageFile({ type: 'application/octet-stream', name: 'foto.png' }), true);
 assert.strictEqual(isProductImageFile({ type: '', name: 'nota.txt' }), false);
 assert.strictEqual(isProductImageFile({ type: 'application/pdf', name: 'foto.jpg' }), false);
+assert.strictEqual(isProductImageFile({ type: 'image/heic', name: 'IMG_1234.HEIC' }), true);
+assert.strictEqual(isProductImageFile({ type: 'image/heif', name: 'photo.heif' }), true);
+assert.strictEqual(isProductImageFile({ type: '', name: 'IMG_1234.HEIC' }), true);
+assert.strictEqual(isProductImageFile({ type: '', name: 'photo.heif' }), true);
+assert.strictEqual(isProductImageFile({ type: 'application/octet-stream', name: 'IMG_1234.HEIC' }), true);
+
+const heicHead = Buffer.from([
+  0x00, 0x00, 0x00, 0x1c,
+  0x66, 0x74, 0x79, 0x70,
+  0x68, 0x65, 0x69, 0x63
+]);
+assert.strictEqual(readHeicBrand(heicHead), 'heic');
+assert.strictEqual(readHeicBrand(Buffer.from('not-heic-bytes')), '');
 
 const jpeg = Buffer.from([
   0xFF, 0xD8,
