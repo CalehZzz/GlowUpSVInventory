@@ -1083,7 +1083,6 @@ body.pos-mode .pos-shell{flex:1;min-height:0;height:100%;max-height:none;overflo
 <link rel="stylesheet" href="css/theme.css">
 <link rel="icon" href="logo.svg">
 <script src="js/config.js"></script>
-<script src="js/mock-data.js"></script>
 <script>
 (function () {
   var mock = !window.glowupsvUseMock || window.glowupsvUseMock();
@@ -1091,6 +1090,7 @@ body.pos-mode .pos-shell{flex:1;min-height:0;height:100%;max-height:none;overflo
     document.write('<script src="' + src + '"><\/script>');
   }
   if (mock) {
+    load('js/mock-data.js');
     load('js/mock-firebase.js');
   } else {
     load('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
@@ -1128,11 +1128,11 @@ body.pos-mode .pos-shell{flex:1;min-height:0;height:100%;max-height:none;overflo
         <span id="btn-auth-label"><i class="ti ti-login"></i>Ingresar al Inventario</span>
         <div class="auth-spinner" id="auth-spinner"></div>
       </button>
-      <div class="auth-demo-hint" id="auth-demo-hint">Modo demostración (sin Firestore).<br>Usa <b>admin@glowupsv.local</b> / <b>glowup</b></div>
+      <div class="auth-demo-hint" id="auth-demo-hint" hidden>Modo demostración (sin Firestore).<br>Usa <b>admin@glowupsv.local</b> / <b>glowup</b></div>
       <script>
-        if (window.glowupsvUseMock && !window.glowupsvUseMock()) {
+        if (window.glowupsvUseMock && window.glowupsvUseMock()) {
           var hint = document.getElementById('auth-demo-hint');
-          if (hint) hint.style.display = 'none';
+          if (hint) hint.hidden = false;
         }
       </script>
     </div>
@@ -1254,7 +1254,13 @@ body.pos-mode .pos-shell{flex:1;min-height:0;height:100%;max-height:none;overflo
       </div>
     </div>
     <div class="main-content">
-    <div class="demo-banner" id="demo-banner">Datos de demostración locales. Firestore de GlowUpSV aún no está conectado. Inventario único de almacén con envío a domicilio.</div>
+    <div class="demo-banner" id="demo-banner" hidden>Datos de demostración locales. Firestore de GlowUpSV aún no está conectado. Inventario único de almacén con envío a domicilio.</div>
+    <script>
+      if (window.glowupsvUseMock && window.glowupsvUseMock()) {
+        var demoBanner = document.getElementById('demo-banner');
+        if (demoBanner) demoBanner.hidden = false;
+      }
+    </script>
 
 
   <!-- Hidden leftover tabs kept so IDs do not crash; GlowUpSV has no branches. -->
@@ -2770,7 +2776,7 @@ body.pos-mode .pos-shell{flex:1;min-height:0;height:100%;max-height:none;overflo
   <div class="modal-box">
     <div class="pm-header">
       <div class="pm-name"><i class="ti ti-photo-up" style="margin-right:6px"></i>Subir foto a la tienda</div>
-      <div class="pm-desc">En demostración la foto queda en el navegador. Con Firestore se usará el almacenamiento de GlowUpSV.</div>
+      <div class="pm-desc">Se guarda en glowupsv.com/imagenes/ (GitHub). El link suele verse en ~1 min.</div>
     </div>
     <div class="edit-body">
       <img id="img-upload-preview" class="img-upload-preview" alt="Vista previa" src="">
@@ -3401,7 +3407,7 @@ let ordersExtra=[],ordersLastVisible=null,ordersAllLoaded=false;
 let restockExtra=[],restockLastVisible=null,restockAllLoaded=false,restockLoading=false,restockLoaded=false;
 
 // ── PIN ESTADÍSTICAS ──
-const STATS_PIN_HASH='03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4'; // demo PIN 1234
+const STATS_PIN_HASH='03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4';
 let statsUnlocked=false, pendingStatsTab=null;
 
 async function verifyStatsPin(){
